@@ -211,3 +211,36 @@ def get_document(document_id):
         return document
     finally:
         db.close()
+
+def create_conversation(user_id, title):
+    db = SessionLocal()
+
+    try:
+        conversation = Conversation(
+            user_id=user_id,
+            title=title
+        )
+
+        db.add(conversation)
+        db.commit()
+        db.refresh(conversation)
+        return conversation
+    finally:
+        db.close()
+
+def add_message(conversation_id, role, content):
+    db = SessionLocal()
+
+    try:
+        message = Message(
+            conversation_id=conversation_id, 
+            role=role, 
+            content=content
+        )
+
+        db.add(message)
+        db.commit()
+        db.refresh(message)
+        return message
+    finally:
+        db.close()
