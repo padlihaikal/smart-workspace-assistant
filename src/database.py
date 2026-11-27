@@ -244,3 +244,27 @@ def add_message(conversation_id, role, content):
         return message
     finally:
         db.close()
+
+def get_conversation(conversation_id):
+    db = SessionLocal()
+    try:
+        stmt = select(Conversation).where(Conversation.id == conversation_id)
+        result = db.scalars(stmt)
+        conversation = result.first()
+        
+        if conversation is None:
+            return None
+        
+        return conversation
+    finally:
+        db.close()
+
+def get_messages(conversation_id):
+    db = SessionLocal()
+    try:
+        stmt = select(Message).order_by(Message.id).where(Message.conversation_id == conversation_id)
+        result = db.scalars(stmt)
+        messages = result.all()
+        return messages
+    finally:
+        db.close()
