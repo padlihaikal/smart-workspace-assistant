@@ -19,7 +19,10 @@ from src.database import (
     get_user,
     create_document,
     get_all_documents,
-    get_document
+    create_conversation,
+    get_document,
+    get_conversation,
+    get_messages
     )
 from src.schemas import (
     TaskRequest,
@@ -29,6 +32,9 @@ from src.schemas import (
     DocumentResponse,
     AskRequest,
     AskResponse,
+    ConversationResponse,
+    ConversationRequest,
+    MessageResponse,
     Source
 )
 from src.auth import(
@@ -280,4 +286,19 @@ def ask(ask_request: AskRequest, current_user = Depends(get_current_user)):
             status_code= 502,
             detail="Failed to generate an answer."
         )
-    
+
+@app.post("/conversations", response_model=ConversationResponse)
+def post_conversations_endpoint(conversation_request: ConversationRequest, current_user = Depends(get_current_user)):
+    conversation = create_conversation(current_user.id, conversation_request.title)
+    return conversation
+
+@app.get("/conversations/{conversation_id}/messages", response_model=list[MessageResponse])
+def get_conversations_endpoint(conversation_id: int, current_user = Depends(get_current_user)):
+    conversation = get_conversation(conversation_id)
+
+    if conversation is None or conversation.user_id != current_user.id:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found."
+        )
+    return get_messages(conversation_id)

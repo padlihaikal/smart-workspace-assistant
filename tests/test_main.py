@@ -325,3 +325,60 @@ def test_ask_llm_failure(monkeypatch):
 
     assert response.status_code == 502
     assert response.json()["detail"] == "Failed to generate an answer."
+
+
+def test_conversation_authentication_and_validation():
+    # Tanpa token: POST harus ditolak
+    response = client.post("/conversations")
+    assert response.status_code == 401
+
+    # Tanpa token: GET harus ditolak
+    response = client.get("/conversations/1/messages")
+    assert response.status_code == 401
+
+    # Dengan token, tetapi judul kosong: harus ditolak
+    headers = get_auth_headers()
+
+    response = client.post(
+        "/conversations",
+        json={"title": ""},
+        headers=headers
+    )
+    assert response.status_code == 422
+
+
+def test_conversation_ownership():
+    headers_a = get_auth_headers()
+    headers_b = get_auth_headers()
+
+    response = client.post(
+        "/conversations",
+        json={"title": "Chat A"},
+        headers=headers_a
+    )
+    assert response.status_code == 200
+
+    conversation = response.json()
+    assert "id" in conversation
+    assert conversation["title"] == "Chat A"
+    assert "user_id" not in conversation
+
+    conversation_id = conversation["id"]
+    response = client.get(
+        f"/conversations/{conversation_id}/messages",
+        headers=headers_a
+    )
+    assert response.status_code == 200
+    assert response.json() == []
+
+    response = client.get(
+        f"/conversations/{conversation_id}/messages",
+        headers=headers_b
+    )
+    assert response.status_code == 404
+
+    response = client.get(
+        "/conversations/999999999/messages",
+        headers=headers_a
+    )
+    assert response.status_code == 404
