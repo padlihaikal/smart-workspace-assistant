@@ -37,3 +37,22 @@ def generate_answer(question: str, context: str) -> str:
         ]
     )
     return response.choices[0].message.content
+
+def estimate_tokens(text:str) -> int:
+    count = (len(text) + 3) // 4
+    return count
+
+def trim_history(messages: list[dict], max_token: int) -> list[dict]:
+    total = 0
+    kept = []
+
+    for message in reversed(messages):
+        message_token = estimate_tokens(message["content"])
+        
+        if total + message_token > max_token:
+            break
+        else:
+            kept.append(message)
+            total += message_token 
+            
+    return list(reversed(kept))

@@ -328,15 +328,12 @@ def test_ask_llm_failure(monkeypatch):
 
 
 def test_conversation_authentication_and_validation():
-    # Tanpa token: POST harus ditolak
     response = client.post("/conversations")
     assert response.status_code == 401
 
-    # Tanpa token: GET harus ditolak
     response = client.get("/conversations/1/messages")
     assert response.status_code == 401
 
-    # Dengan token, tetapi judul kosong: harus ditolak
     headers = get_auth_headers()
 
     response = client.post(
