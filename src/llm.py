@@ -8,6 +8,11 @@ SYSTEM_PROMPT = (
     "CITE SOURCES USING THEIR NUMBERS, FOR EXAMPLE [1]."
     "IF THE ANSWER IS NOT AVAILABLE IN THE CONTEXT, SAY: I don't know based on your documents."
 )
+CHAT_SYSTEM_PROMPT = (
+    "ASSISTANT WORKSPACE FOR PRIVATE."
+    "SHORT ANSWER"
+    "IF CONTEXT AVAILABLE USE IT, IF ANSWER NOT AVAILABLE OR IN CONVERSATIO, SAY: I don't know based on your documents."
+)
 
 def build_context(chunks: list[dict]) -> str:
     texts = []
@@ -56,3 +61,25 @@ def trim_history(messages: list[dict], max_token: int) -> list[dict]:
             total += message_token 
             
     return list(reversed(kept))
+
+def generate_chat_reply(message: list[dict], context: str = "") -> str:
+    client = get_client()
+
+    chat_messages = [
+        {"role": "system", "content": CHAT_SYSTEM_PROMPT}
+    ]
+
+    if context:
+        chat_messages.append({
+            "role": "system",
+            "content": f"Document context:\n{context}"
+        })
+
+    chat_messages.extend(message)
+
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages = chat_messages
+    )
+
+    return response.choices[0].message.content
