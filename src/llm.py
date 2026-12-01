@@ -4,14 +4,15 @@ from config.config import GROQ_API_KEY
 MODEL = "openai/gpt-oss-20b"
 BASE_URL = "https://api.groq.com/openai/v1"
 SYSTEM_PROMPT = (
-    "ANSWER ONLY USING THE PROVIDED CONTEXT."
-    "CITE SOURCES USING THEIR NUMBERS, FOR EXAMPLE [1]."
-    "IF THE ANSWER IS NOT AVAILABLE IN THE CONTEXT, SAY: I don't know based on your documents."
+    "ANSWER ONLY USING THE PROVIDED CONTEXT. "
+    "CITE SOURCES USING THEIR NUMBERS, FOR EXAMPLE [1]. "
+    "IF THE ANSWER IS NOT AVAILABLE IN THE CONTEXT, SAY: I don't know based on your documents. "
 )
 CHAT_SYSTEM_PROMPT = (
-    "ASSISTANT WORKSPACE FOR PRIVATE."
-    "SHORT ANSWER"
-    "IF CONTEXT AVAILABLE USE IT, IF ANSWER NOT AVAILABLE OR IN CONVERSATIO, SAY: I don't know based on your documents."
+    "YOU ARE A PERSONAL WORKSPACE ASSISTANT. "
+    "KEEP YOUR ANSWERS CONCISE. "
+    "IF DOCUMENT CONTEXT IS AVAILABLE, USE IT. "
+    "IF THE ANSWER IS NOT AVAILABLE IN THE CONTEXT OR CONVERSATION HISTORY, SAY: I don't know based on your documents. "
 )
 
 def build_context(chunks: list[dict]) -> str:

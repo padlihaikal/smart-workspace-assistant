@@ -50,3 +50,11 @@ class MessageResponse(BaseModel):
     role: str
     content: str
     model_config = ConfigDict(from_attributes=True)
+
+class ChatRequest(BaseModel):
+    conversation_id: int
+    message: str = Field(min_length=1)
+
+class ChatResponse(BaseModel):
+    reply : str
+    sources: list[Source]
