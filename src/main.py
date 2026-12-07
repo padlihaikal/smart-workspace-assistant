@@ -22,7 +22,8 @@ from src.database import (
     create_conversation,
     get_document,
     get_conversation,
-    get_messages
+    get_messages,
+    add_message
     )
 from src.schemas import (
     TaskRequest,
@@ -35,6 +36,8 @@ from src.schemas import (
     ConversationResponse,
     ConversationRequest,
     MessageResponse,
+    ChatResponse,
+    ChatRequest,
     Source
 )
 from src.auth import(
@@ -44,7 +47,12 @@ from src.auth import(
 import logging
 from src.processing import extract_text, chunk_text
 from src.vector_store import add_chunks, search_chunks
-from src.llm import build_context, generate_answer
+from src.llm import (
+    build_context,
+    generate_answer,
+    trim_history,
+    generate_chat_reply
+    )
 logger = logging.getLogger(__name__)
 
 
@@ -55,6 +63,7 @@ app = FastAPI(
 )
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
+MAX_HISTORY_TOKENS = 2000
 
 @app.exception_handler(Exception)
 def global_exception_handler(request: Request, exc: Exception):
@@ -302,3 +311,39 @@ def get_conversations_endpoint(conversation_id: int, current_user = Depends(get_
             detail="Conversation not found."
         )
     return get_messages(conversation_id)
+
+@app.post("/chat", response_model=ChatResponse)
+def post_conversation_without_rag_endpoint(chat_request: ChatRequest, current_user = Depends(get_current_user)):
+    conversation = get_conversation(chat_request.conversation_id)
+
+    if conversation is None or conversation.user_id != current_user.id:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found."
+        )
+    
+    history = [
+        {"role": m.role, "content": m.content}
+               for m in get_messages(chat_request.conversation_id)
+    ]
+
+    history = trim_history(history, MAX_HISTORY_TOKENS)
+
+    history.append({"role": "user", "content": chat_request.message})
+
+    try:
+       reply = generate_chat_reply(history)
+    except Exception:
+        logger.exception("Failed to generate a reply.")
+        raise HTTPException(
+            status_code=502,
+            detail="Failed to generate a reply."
+        )
+    
+    add_message(chat_request.conversation_id, "user", chat_request.message)
+    add_message(chat_request.conversation_id, "assistant", reply)
+
+    return ChatResponse(
+        reply=reply,
+        sources=[]
+    )

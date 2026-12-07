@@ -379,3 +379,106 @@ def test_conversation_ownership():
         headers=headers_a
     )
     assert response.status_code == 404
+
+def test_without_token():
+    response = client.post(
+        "/chat",
+        json={"conversation_id": 1, "message": "Hello"}
+    )
+    assert response.status_code == 401
+
+    header = get_auth_headers()
+
+    response = client.post(
+        "/chat",
+        json={"conversation_id": 1, "message": ""},
+        headers=header
+    )
+    assert response.status_code == 422
+
+def test_chat_conversation_ownership(monkeypatch):
+    header_a = get_auth_headers()
+    header_b = get_auth_headers()
+
+    conversation_response = client.post(
+        "/conversations",
+        json={"title": "Test Conversation"},
+        headers=header_a
+    )
+    conversation_id = conversation_response.json()["id"]
+
+    calls = []
+    def fake_reply(messages, context = ""):
+        calls.append((messages, context))
+        return "Hello Budi."
+    
+    monkeypatch.setattr("src.main.generate_chat_reply", fake_reply)
+
+    conversation_response = client.post(
+        "/chat",
+        json={"conversation_id": conversation_id, "message": "Hello"},
+        headers=header_b
+    )
+
+    assert conversation_response.status_code == 404
+    assert calls == []
+
+def test_chat_success(monkeypatch):
+    calls = []
+
+    def fake_reply(messages, context = ""):
+        calls.append(messages)
+        return "Hello Budi."
+    monkeypatch.setattr("src.main.generate_chat_reply", fake_reply)
+
+    header = get_auth_headers()
+
+    conversation_response = client.post(
+        "/conversations",
+        json={"title": "Test Conversation"},
+        headers=header
+    )
+    
+    conversation_id = conversation_response.json()["id"]
+    
+    response = client.post(
+        "/chat",
+        json={"conversation_id": conversation_id, "message": "Hello"},
+        headers=header
+    )
+    
+    assert response.status_code == 200
+    assert response.json()["reply"] == "Hello Budi."
+    assert calls[0][-1]["content"] == "Hello"
+    messages_response = client.get(
+        f"/conversations/{conversation_id}/messages",
+        headers=header
+    )
+
+def test_ownership_chatt(monkeypatch):
+    header_a = get_auth_headers()
+    header_b = get_auth_headers()
+
+    conversation_response = client.post(
+        "/conversations",
+        json={"title": "Test Conversation"},
+        headers=header_a
+    )
+
+    conversation_id = conversation_response.json()["id"]
+
+    calls = []
+    def fake_reply(messages, context=""):
+        calls.append((messages, context))
+        return "Hello Budi."
+    
+    monkeypatch.setattr("src.main.generate_chat_reply", fake_reply)
+        
+    conversation_response = client.post(
+        "/chat",
+        json={"conversation_id": conversation_id, "message": "Hello"},
+        headers=header_b
+    )
+
+    assert conversation_response.status_code == 404
+    assert calls == []
