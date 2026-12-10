@@ -482,3 +482,153 @@ def test_ownership_chatt(monkeypatch):
 
     assert conversation_response.status_code == 404
     assert calls == []
+
+def test_chat_rag_success(monkeypatch):
+    header = get_auth_headers()
+
+    conversation_response = client.post(
+        "/conversations",
+        json={"title": "Test Conversation"},
+        headers=header
+    )
+    
+    calls = []
+    
+    def fake_search(user_id, query, n_results=3):
+        calls.append((user_id, query))
+        return [
+            {
+                "text":"chunk_text",
+                "file_name": "a.txt",
+                "document_id": 7,
+                "distance": 0.1
+            },
+            {
+                "text":"chunk_text",
+                "file_name": "a.txt",
+                "document_id": 7,
+                "distance": 0.1
+            },
+            {
+                "text":"chunk_text",
+                "file_name": "b.txt",
+                "document_id": 8,
+                "distance": 0.1
+            }
+        ]
+    
+    monkeypatch.setattr("src.main.search_chunks", fake_search)
+    conversation_id = conversation_response.json()["id"]
+
+    def fake_reply(messages, context=""):
+        calls.append((messages, context))
+        return "Ok"
+
+    monkeypatch.setattr("src.main.generate_chat_reply", fake_reply)
+
+    conversation_response = client.post(
+        "/chat",
+        json={"conversation_id": conversation_id, "message": "Hello"},
+        headers=header
+    )
+
+    assert conversation_response.status_code == 200
+    assert len(conversation_response.json()["sources"]) == 2
+
+    sources = conversation_response.json()["sources"]
+    assert sources[0]["file_name"] == "a.txt"
+    assert sources[0]["document_id"] == 7
+    
+    assert sources[1]["file_name"] == "b.txt"
+    assert sources[1]["document_id"] == 8
+
+    messages, context = calls[1]
+    assert "chunk_text" in context
+
+    user_id, query = calls[0]
+    assert query == "Hello"
+
+def test_chat_rag_empty_results(monkeypatch):
+    header = get_auth_headers()
+
+    conversation_response = client.post(
+        "/conversations",
+        json={"title": "Test Conversation"},
+        headers=header
+    )
+
+    calls = []
+
+    def fake_search(user_id, query, n_results=3):
+        calls.append((user_id, query))
+        return []
+
+    monkeypatch.setattr("src.main.search_chunks", fake_search)
+    conversation_id = conversation_response.json()["id"]
+
+    def fake_reply(messages, context=""):
+        calls.append((messages, context))
+        return "Ok"
+
+    monkeypatch.setattr("src.main.generate_chat_reply", fake_reply)
+
+    conversation_response = client.post(
+        "/chat",
+        json={"conversation_id": conversation_id, "message": "Hello"},
+        headers=header
+    )
+
+    assert conversation_response.status_code == 200
+    sources = conversation_response.json()["sources"]
+    messages, context = calls[1]
+    assert context == ""
+    assert sources == []
+
+def test_chat_rag_user_isolation(monkeypatch):
+    header_a = get_auth_headers()
+    header_b = get_auth_headers()
+
+    conversation_response = client.post(
+        "/conversations",
+        json={"title": "Test Conversation"},
+        headers=header_a
+    )
+    conversation_id_a = conversation_response.json()["id"]
+
+    conversation_response = client.post(
+        "/conversations",
+        json={"title": "Test Conversation"},
+        headers=header_b
+    )
+
+    conversation_id_b = conversation_response.json()["id"]
+
+    calls = []
+    user_ids = []
+    def fake_search(user_id, query, n_results=3):
+        calls.append((user_id, query))
+        user_ids.append(user_id)
+        return []
+    
+    def fake_reply(messages, context=""):
+        calls.append((messages, context))
+        return "Ok"
+
+    monkeypatch.setattr("src.main.search_chunks", fake_search)
+    monkeypatch.setattr("src.main.generate_chat_reply", fake_reply)
+
+    conversation_response = client.post(
+        "/chat",
+        json={"conversation_id": conversation_id_a, "message": "Hello this is user A"},
+        headers=header_a
+    )
+
+    conversation_response = client.post(
+        "/chat",
+        json={"conversation_id": conversation_id_b, "message": "Hello this is user B"},
+        headers=header_b
+    )
+
+    assert conversation_response.status_code == 200
+    assert len(user_ids) == 2
+    assert user_ids[0] != user_ids[1]

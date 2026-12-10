@@ -332,7 +332,23 @@ def post_conversation_without_rag_endpoint(chat_request: ChatRequest, current_us
     history.append({"role": "user", "content": chat_request.message})
 
     try:
-       reply = generate_chat_reply(history)
+        chunks = search_chunks(current_user.id, chat_request.message, 3)
+        context = build_context(chunks)
+        reply = generate_chat_reply(history, context)
+
+        sources = []
+        seen = set()
+
+        for chunk in chunks:
+            if chunk["document_id"] not in seen:
+                seen.add(chunk["document_id"])
+                sources.append(
+                    Source(
+                        file_name=chunk["file_name"],
+                        document_id=chunk["document_id"]
+                    )
+                )
+
     except Exception:
         logger.exception("Failed to generate a reply.")
         raise HTTPException(
@@ -345,5 +361,5 @@ def post_conversation_without_rag_endpoint(chat_request: ChatRequest, current_us
 
     return ChatResponse(
         reply=reply,
-        sources=[]
+        sources=sources
     )
