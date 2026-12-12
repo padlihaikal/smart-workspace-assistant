@@ -52,6 +52,7 @@ Main features:
 - Document upload for PDF, DOCX, and TXT files with text extraction (maximum file size: 5 MB)
 - User-specific documents: only document owners can access their documents
 - Document-based question answering using RAG, with answers supported by document citations
+- Per-user conversation storage and chat with conversation history bounded by a token budget
 
 Technologies:
 
@@ -176,6 +177,9 @@ http://127.0.0.1:8000/docs
 | GET | `/documents` | Get all documents owned by the current user | Yes |
 | GET | `/documents/{document_id}` | Get a document by ID (owner only; returns 404 otherwise) | Yes |
 | POST | `/ask` | Ask a question about your own documents | Yes |
+| POST | `/conversations` | Create a new conversation | Yes |
+| GET | `/conversations/{conversation_id}/messages` | Retrieve conversation history (owner only; otherwise returns 404) | Yes |
+| POST | `/chat` | Send a message and receive a response using conversation history and document context | Yes |
 
 ## Database
 
@@ -192,6 +196,7 @@ Version 2.0 uses PostgreSQL, managed through SQLAlchemy ORM and versioned with A
 - `title`
 - `completed`
 - `user_id` (foreign key referencing `users.id`)
+
 Each task belongs to exactly one user. Ownership is enforced at the API layer, not just the database layer.
 
 **documents** table:
@@ -201,7 +206,21 @@ Each task belongs to exactly one user. Ownership is enforced at the API layer, n
 - `text`
 - `user_id` (foreign key referencing `users.id`)
 - `created_at`
+
 Each document belongs to exactly one user. Ownership is enforced at the API layer, not just the database layer.
+
+**conversations** table:
+- `id`
+- `user_id` (foreign key referencing `users.id`)
+- `title`
+- `created_at`
+
+**messages** table:
+- `id`
+- `conversation_id` (foreign key referencing `conversations.id`)
+- `role`
+- `content`
+- `created_at`
 
 ## Authentication
 
@@ -213,6 +232,12 @@ Authentication uses JWT (JSON Web Token) with the OAuth2 password flow:
 4. Client sends the token in the `Authorization: Bearer <token>` header.
 5. Protected endpoints validate the token via `Depends(get_current_user)`.
 6. The authenticated user's identity is used to enforce task ownership.
+
+## Conversation Memory
+
+- Conversation history is stored in PostgreSQL
+- Token usage is estimated (approximately 1 token per 4 characters)
+- Oldest messages are removed first when the token budget is exceeded
 
 ## Error Handling
 
@@ -243,6 +268,7 @@ Tests cover:
 - Expired JWT access tokens returning `401 Unauthorized`
 - Document upload and ownership validation
 - Document question answering with mocked retrieval and LLM components
+- Conversation endpoints and `/chat` (ownership, history, and retrieval), using mocked LLM responses and document search.
 
 ### Separate Test Database
 
@@ -281,7 +307,9 @@ Limitations:
 - Integration with AI applications / AI agents
 - Retry document indexing when indexing fails
 - Delete associated vectors when a document is deleted
-- Improve token management for LLM context and generation
+- Add a distance threshold to prevent document sources from appearing in casual conversations.
+- Replace token estimation with an actual token counter.
+- Add endpoints to list and delete conversations.
 
 ## Author
 
